@@ -1,179 +1,168 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-<meta charset="UTF-8">
-<title>Esfera</title>
-<script src="https://cdn.tailwindcss.com"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <meta charset="UTF-8">
+    <title>Materia Prototyper: GitHub Fix</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    
+    <script src="https://cdn.jsdelivr.net/gh/mrdoob/three.js@r128/examples/js/postprocessing/EffectComposer.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/mrdoob/three.js@r128/examples/js/postprocessing/RenderPass.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/mrdoob/three.js@r128/examples/js/postprocessing/ShaderPass.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/mrdoob/three.js@r128/examples/js/shaders/CopyShader.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/mrdoob/three.js@r128/examples/js/shaders/LuminosityHighPassShader.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/mrdoob/three.js@r128/examples/js/postprocessing/UnrealBloomPass.js"></script>
 
-<script src="https://cdn.jsdelivr.net/gh/mrdoob/three.js@r128/examples/js/postprocessing/EffectComposer.js"></script>
-<script src="https://cdn.jsdelivr.net/gh/mrdoob/three.js@r128/examples/js/postprocessing/RenderPass.js"></script>
-<script src="https://cdn.jsdelivr.net/gh/mrdoob/three.js@r128/examples/js/postprocessing/ShaderPass.js"></script>
-<script src="https://cdn.jsdelivr.net/gh/mrdoob/three.js@r128/examples/js/shaders/CopyShader.js"></script>
-<script src="https://cdn.jsdelivr.net/gh/mrdoob/three.js@r128/examples/js/shaders/LuminosityHighPassShader.js"></script>
-<script src="https://cdn.jsdelivr.net/gh/mrdoob/three.js@r128/examples/js/postprocessing/UnrealBloomPass.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
 
-<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4/hands.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils@0.3/camera_utils.js"></script>
-
-<style>
-  body { margin: 0; overflow: hidden; background: radial-gradient(circle at 30% 30%, #1a1a1a, #000); }
-  
-  #debug-video {
-    position: absolute;
-    top: 10px;
-    right: 10px;
-    width: 160px;
-    height: 120px;
-    border: 2px solid #66ccff;
-    border-radius: 8px;
-    z-index: 50;
-    transform: scaleX(-1);
-  }
-</style>
+    <style>
+        body { margin: 0; overflow: hidden; background: radial-gradient(circle at 50% 50%, #1a1a1a, #000); }
+        #debug-video { 
+            position: absolute; top: 20px; right: 20px; width: 160px; height: 120px; 
+            border-radius: 12px; transform: scaleX(-1); border: 2px solid #66ccff; z-index: 50;
+        }
+        #status {
+            position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
+            color: #00ffff; font-family: monospace; text-align: center; font-size: 12px;
+            letter-spacing: 2px; text-transform: uppercase; pointer-events: none;
+        }
+    </style>
 </head>
 <body>
 
+<div id="status">INICIALIZANDO IA...</div>
 <video id="debug-video" autoplay playsinline></video>
-<div id="status" class="absolute bottom-5 w-full text-center text-cyan-400 font-mono text-sm uppercase tracking-widest">
-  ESPERANDO CÁMARA...
-</div>
 
 <script>
-
+// --- CONFIGURACIÓN THREE.JS ---
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(70, window.innerWidth/window.innerHeight, 0.1, 100);
-camera.position.z = 4;
+camera.position.z = 5;
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(window.devicePixelRatio);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 document.body.appendChild(renderer.domElement);
 
-const renderScene = new THREE.RenderPass(scene, camera);
-const bloomPass = new THREE.UnrealBloomPass(
-    new THREE.Vector2(window.innerWidth, window.innerHeight), 
-    1.5, 0.4, 0.85
-);
 const composer = new THREE.EffectComposer(renderer);
-composer.addPass(renderScene);
-composer.addPass(bloomPass);
+composer.addPass(new THREE.RenderPass(scene, camera));
+const bloom = new THREE.UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 1.5, 0.4, 0.85);
+composer.addPass(bloom);
 
-scene.add(new THREE.AmbientLight(0xffffff, 0.2));
+// Luces
+scene.add(new THREE.AmbientLight(0xffffff, 0.3));
 const light = new THREE.PointLight(0xffffff, 1.2);
-light.position.set(5,5,5);
+light.position.set(5, 5, 5);
 scene.add(light);
 
 const rim = new THREE.DirectionalLight(0x00ffff, 0.8);
-rim.position.set(-5,5,-5);
+rim.position.set(-5, 5, -5);
 scene.add(rim);
 
+// --- OBJETOS ---
 const geometry = new THREE.SphereGeometry(1, 128, 128);
 const material = new THREE.MeshPhysicalMaterial({ 
-    color: 0x1e88e5, 
-    metalness: 0.1, 
-    roughness: 0.1,
-    transmission: 0.8,
-    thickness: 0.5,
-    emissive: 0x1e88e5,
-    emissiveIntensity: 1
+    color: 0x1e88e5, metalness: 0.9, roughness: 0.1, transmission: 0.5,
+    thickness: 0.5, emissive: 0x1e88e5, emissiveIntensity: 1
 });
 const sphere = new THREE.Mesh(geometry, material);
 scene.add(sphere);
 
-const trailGeometry = new THREE.TorusGeometry(1.2, 0.03, 16, 100);
-const trailMaterial = new THREE.MeshPhysicalMaterial({
-    color: 0x00ffff,
-    transparent: true,
-    opacity: 0,
-    emissive: 0x00ffff,
-    emissiveIntensity: 2
-});
-const trailObject = new THREE.Mesh(trailGeometry, trailMaterial);
+const trailObject = new THREE.Mesh(
+    new THREE.TorusGeometry(1.2, 0.03, 16, 100),
+    new THREE.MeshPhysicalMaterial({ color: 0x00ffff, transparent: true, opacity: 0, emissive: 0x00ffff, emissiveIntensity: 2 })
+);
 scene.add(trailObject);
 
+// --- LÓGICA IA ---
 let targetPos = { x: 0, y: 0 }, targetScale = 1, handActive = false;
 const lerp = (start, end, t) => start + (end - start) * t;
 
 async function init() {
-  const videoElement = document.getElementById('debug-video');
-  const status = document.getElementById('status');
+    const videoElement = document.getElementById('debug-video');
+    const status = document.getElementById('status');
 
-  const hands = new Hands({
-    locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4/${file}`
-  });
+    // IMPORTANTE: Ruta de CDN específica para evitar fallos de carga en hosting
+    const hands = new Hands({
+        locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+    });
 
-  hands.setOptions({
-    maxNumHands: 1,
-    modelComplexity: 1,
-    minDetectionConfidence: 0.6,
-    minTrackingConfidence: 0.6
-  });
+    hands.setOptions({
+        maxNumHands: 1,
+        modelComplexity: 1,
+        minDetectionConfidence: 0.5,
+        minTrackingConfidence: 0.5
+    });
 
-  hands.onResults((results) => {
-    if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
-      handActive = true;
-      status.innerText = "MANO DETECTADA";
-      const lm = results.multiHandLandmarks[0];
-      targetPos.x = (lm[9].x - 0.5) * -7;
-      targetPos.y = (lm[9].y - 0.5) * -5;
-      const dist = Math.hypot(lm[4].x - lm[8].x, lm[4].y - lm[8].y);
-      targetScale = THREE.MathUtils.clamp(dist * 6, 0.4, 2);
-    } else {
-      handActive = false;
-      status.innerText = "BUSCANDO MANO...";
-    }
-  });
+    hands.onResults((results) => {
+        if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+            handActive = true;
+            status.innerText = "SISTEMA ACTIVO";
+            const lm = results.multiHandLandmarks[0];
+            
+            // Mapeo corregido para seguir el centro de la palma (Landmark 9)
+            targetPos.x = (lm[9].x - 0.5) * -12;
+            targetPos.y = (lm[9].y - 0.5) * -8;
 
-  const cameraMP = new Camera(videoElement, {
-    onFrame: async () => { await hands.send({image: videoElement}); },
-    width: 640, height: 480
-  });
-  cameraMP.start();
+            const dist = Math.hypot(lm[4].x - lm[8].x, lm[4].y - lm[8].y);
+            targetScale = THREE.MathUtils.mapLinear(dist, 0.05, 0.4, 0.4, 2.5);
+        } else {
+            handActive = false;
+            status.innerText = "BUSCANDO MANO...";
+        }
+    });
+
+    const cameraMP = new Camera(videoElement, {
+        onFrame: async () => {
+            await hands.send({image: videoElement});
+        },
+        width: 640,
+        height: 480
+    });
+    
+    cameraMP.start().catch(e => {
+        status.innerText = "ERROR AL CARGAR IA. USA HTTPS.";
+        console.error(e);
+    });
 }
 
 function animate() {
-  requestAnimationFrame(animate);
-  const oldX = sphere.position.x;
-  const oldY = sphere.position.y;
+    requestAnimationFrame(animate);
+    const oldX = sphere.position.x;
+    const oldY = sphere.position.y;
 
-  if (handActive) {
-    sphere.position.x = lerp(sphere.position.x, targetPos.x, 0.1);
-    sphere.position.y = lerp(sphere.position.y, targetPos.y, 0.1);
-    const s = lerp(sphere.scale.x, targetScale, 0.1);
-    sphere.scale.setScalar(s);
+    if (handActive) {
+        sphere.position.x = lerp(sphere.position.x, targetPos.x, 0.15);
+        sphere.position.y = lerp(sphere.position.y, targetPos.y, 0.15);
+        sphere.scale.setScalar(lerp(sphere.scale.x, targetScale, 0.1));
+        
+        const hue = THREE.MathUtils.mapLinear(targetScale, 0.4, 2.5, 200, 300);
+        sphere.material.emissive.setHSL(hue/360, 1, 0.5);
+        sphere.material.color.setHSL(hue/360, 1, 0.5);
+        rim.color.copy(sphere.material.emissive);
+    } else {
+        sphere.position.x *= 0.95; 
+        sphere.position.y *= 0.95;
+        sphere.scale.setScalar(lerp(sphere.scale.x, 1, 0.05));
+    }
+
+    trailObject.position.x = lerp(trailObject.position.x, oldX, 0.2);
+    trailObject.position.y = lerp(trailObject.position.y, oldY, 0.2);
+    trailObject.rotation.z += 0.05;
     
-    const hue = THREE.MathUtils.mapLinear(targetScale, 0.4, 2, 200, 300);
-    sphere.material.emissive.setHSL(hue/360, 1, 0.5);
-    sphere.material.color.setHSL(hue/360, 1, 0.5);
-    rim.color.copy(sphere.material.emissive);
+    const speed = Math.hypot(sphere.position.x - oldX, sphere.position.y - oldY);
+    trailObject.material.opacity = lerp(trailObject.material.opacity, Math.min(speed * 4, 0.7), 0.2);
+    trailObject.material.emissive.copy(sphere.material.emissive);
 
-    sphere.rotation.y += 0.01;
-  } else {
-    sphere.rotation.y += 0.005;
-    sphere.position.x *= 0.96; 
-    sphere.position.y *= 0.96;
-    sphere.scale.setScalar(lerp(sphere.scale.x, 1, 0.05));
-    sphere.material.emissive.setHex(0x1e88e5);
-    rim.color.setHex(0x00ffff);
-  }
-
-  trailObject.position.x = lerp(trailObject.position.x, oldX, 0.2);
-  trailObject.position.y = lerp(trailObject.position.y, oldY, 0.2);
-  trailObject.rotation.z += 0.05;
-  
-  const speed = Math.hypot(sphere.position.x - oldX, sphere.position.y - oldY);
-  trailObject.material.opacity = lerp(trailObject.material.opacity, Math.min(speed * 4, 0.7), 0.2);
-  trailObject.material.emissive.copy(sphere.material.emissive);
-
-  composer.render();
+    composer.render();
 }
 
 window.addEventListener('resize', () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
-  composer.setSize(window.innerWidth, window.innerHeight);
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    composer.setSize(window.innerWidth, window.innerHeight);
 });
 
 init();
